@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CommitBeats</title>
+<meta name="claude:search" content="CommitBeats turns a GitHub username into a playable song. A GitHub-style contribution heatmap, a commit log and a bar visualizer with a moving playhead stay in sync with the music. Dark GitHub theme, monospace commit data, Lo-fi, Chiptune and Cinematic styles, tempo and volume controls, stats and MIDI export. Similar to a code sonification tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+<style>
+:root{--bg:#0D1117;--pn:#161B22;--ln:#30363D;--fg:#E6EDF3;--mu:#8B949E;--g:#39D353;--g3:#26A641;--g2:#006D32;--g1:#0E4429;
+--mono:"JetBrains Mono",ui-monospace,Menlo,monospace;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:400 16px/1.55 "Hanken Grotesk",system-ui,sans-serif}
+button,input{font:inherit;color:inherit;border-radius:0}
+button{cursor:pointer;background:none;border:1px solid var(--ln);padding:8px 14px;transition:border-color .15s,background .15s}
+button:hover{border-color:var(--mu)}
+:focus-visible{outline:2px solid var(--g);outline-offset:2px}
+.w{max-width:1120px;margin:0 auto;padding:0 20px}
+nav{border-bottom:1px solid var(--ln)}
+nav .w{display:flex;justify-content:space-between;align-items:center;height:56px}
+.logo{font:500 15px var(--mono);display:flex;gap:10px;align-items:center}
+.logo i{width:12px;height:12px;background:var(--g);display:block}
+nav a{color:var(--mu);text-decoration:none;font-size:14px;margin-left:22px}
+nav a:hover{color:var(--fg)}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;gap:48px;padding:72px 0 56px;align-items:end}
+h1{font-size:clamp(2.6rem,6.6vw,5.4rem);line-height:.96;letter-spacing:-.04em;font-weight:800;margin:0 0 22px}
+.lead{color:var(--mu);max-width:44ch;margin:0 0 30px}
+.cmd{display:flex;border:1px solid var(--ln);background:var(--pn);max-width:560px}
+.cmd:focus-within{border-color:var(--g)}
+.cmd span{font:14px var(--mono);color:var(--mu);padding:14px 0 14px 14px;white-space:nowrap}
+.cmd input{flex:1;min-width:0;background:none;border:0;font:14px var(--mono);padding:14px 8px;outline:0}
+.cmd button{border:0;border-left:1px solid var(--ln);background:var(--g);color:#04210C;font-weight:600;padding:0 20px}
+.cmd button:hover{background:#4be065}
+.cmd button:disabled{opacity:.6;cursor:wait}
+.alt{font-size:14px;color:var(--mu);margin-top:12px}
+.alt button{border:0;padding:0;color:var(--g);text-decoration:underline;text-underline-offset:3px}
+#err{color:#F85149;min-height:22px;font-size:14px;margin:8px 0 0;max-width:560px}
+.spec{border:1px solid var(--ln);font:13px/1.9 var(--mono)}
+.spec h2{margin:0;padding:10px 14px;border-bottom:1px solid var(--ln);font:500 13px var(--mono);color:var(--mu);background:var(--pn)}
+.spec div{display:flex;justify-content:space-between;gap:16px;padding:0 14px;border-bottom:1px solid var(--ln)}
+.spec div:last-child{border:0}.spec b{font-weight:400;color:var(--g)}
+.ws{border-top:1px solid var(--ln);padding:36px 0 72px}
+.head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:16px}
+.head h2{margin:0;font-size:1.7rem;letter-spacing:-.02em}
+.src{font:13px var(--mono);color:var(--mu)}
+.box{border:1px solid var(--ln);background:var(--pn);margin-bottom:16px}
+.box>h3{margin:0;padding:10px 14px;border-bottom:1px solid var(--ln);font:500 13px var(--mono);color:var(--mu);display:flex;justify-content:space-between}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ln);margin-bottom:16px}
+.stats div{padding:14px 16px;border-right:1px solid var(--ln)}.stats div:last-child{border:0}
+.stats b{display:block;font:500 22px var(--mono)}.stats span{font-size:13px;color:var(--mu)}
+.bar{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;padding:14px;border:1px solid var(--ln);margin-bottom:16px;background:var(--pn)}
+.play{width:44px;height:44px;padding:0;background:var(--g);border:0;color:#04210C;font:600 15px var(--mono)}
+.play:hover{background:#4be065}
+.seg{display:flex}.seg button{border-left-width:0;font-size:14px}.seg button:first-child{border-left-width:1px}
+.seg button[aria-pressed=true]{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.bar label{display:flex;gap:10px;align-items:center;font:13px var(--mono);color:var(--mu)}
+.bar output{min-width:3ch;color:var(--fg)}
+input[type=range]{-webkit-appearance:none;appearance:none;background:none;width:120px;height:20px;padding:0}
+input[type=range]::-webkit-slider-runnable-track{height:2px;background:var(--ln)}
+input[type=range]::-moz-range-track{height:2px;background:var(--ln)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:16px;background:var(--g);margin-top:-7px;border:0;border-radius:0}
+input[type=range]::-moz-range-thumb{width:10px;height:16px;background:var(--g);border:0;border-radius:0}
+.sp{flex:1}
+.hm{padding:14px;overflow-x:auto}
+.hmi{width:max-content;--c:13px}
+.mon,.grid{display:grid;gap:3px;grid-template-columns:repeat(53,var(--c))}
+.mon{font:11px var(--mono);color:var(--mu);margin-bottom:6px;height:14px}
+.mon span{white-space:nowrap}
+.grid{grid-template-rows:repeat(7,var(--c));grid-auto-flow:column}
+.grid i{background:var(--pn);outline:1px solid rgba(240,246,252,.06);outline-offset:-1px;cursor:pointer}
+.grid i.l1{background:var(--g1)}.grid i.l2{background:var(--g2)}.grid i.l3{background:var(--g3)}.grid i.l4{background:var(--g)}
+.grid i:hover{outline:1px solid var(--fg)}
+.grid i.cur{outline:2px solid var(--fg);outline-offset:1px;position:relative;z-index:1}
+.key{display:flex;gap:4px;align-items:center;font:11px var(--mono);color:var(--mu);justify-content:flex-end;margin-top:10px}
+.key i{width:12px;height:12px;display:block}
+canvas{display:block;width:100%;height:240px}
+.log{height:210px;overflow-y:auto;font:13px/1.7 var(--mono);padding:6px 0}
+.log div{padding:0 14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-left:2px solid transparent;color:var(--mu)}
+.log div.on{background:#1C2128;border-left-color:var(--g);color:var(--fg)}
+.log em{font-style:normal;color:var(--g3)}
+.two{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+.two .box{margin:0}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--bg);border:1px solid var(--ln);font:12px var(--mono);padding:6px 9px;display:none;white-space:nowrap}
+.fine{font-size:13px;color:var(--mu);margin:14px 0 0;max-width:70ch}
+@media(max-width:820px){.hero{grid-template-columns:1fr;padding:44px 0 36px;gap:32px}.stats{grid-template-columns:1fr 1fr}.stats div:nth-child(2){border-right:0}.stats div:nth-child(-n+2){border-bottom:1px solid var(--ln)}.two{grid-template-columns:1fr}.cmd span{display:none}.cmd input{padding-left:14px}}
+
+body{padding-bottom:120px}
+.hero2{padding:88px 20px 56px}
+.eyebrow{font:13px var(--mono);color:var(--g);margin-bottom:18px}
+.hero2 h1{font-size:clamp(2.8rem,8vw,6.4rem);max-width:12ch}
+.ex{border:0;border-bottom:1px solid var(--ln);padding:0 2px;margin:0 10px 0 8px;font:14px var(--mono);color:var(--fg)}
+.ex:hover{border-color:var(--g);color:var(--g)}
+.map{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--ln);margin-top:48px;max-width:760px}
+.map div{padding:12px 14px;border-right:1px solid var(--ln);font:13px var(--mono);color:var(--g)}
+.map div:last-child{border:0}.map b{display:block;font-weight:400;color:var(--mu);margin-bottom:2px}
+.ws{padding-top:40px}
+.head{align-items:flex-end;margin-bottom:20px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 26px;border:0;margin:0}
+.stats div{border:0;padding:0;display:flex;gap:8px;align-items:baseline}
+.stats b{font-size:15px;color:var(--g)}
+.hmi{--c:clamp(12px,1.5vw,17px)}
+.hm{padding:18px 14px}
+.grid i{transition:outline-color .15s,background .3s}
+.grid i.pl{outline:1px solid rgba(57,211,83,.7);outline-offset:-1px}
+.grid i.cur{outline:2px solid var(--fg)}
+.tabs{display:flex;border-bottom:1px solid var(--ln);align-items:center}
+.tabs button{border:0;border-right:1px solid var(--ln);padding:11px 18px;font:13px var(--mono);color:var(--mu)}
+.tabs button[aria-pressed=true]{color:var(--fg);box-shadow:inset 0 -2px var(--g)}
+.hint{margin-left:auto;padding:0 14px;font:12px var(--mono);color:var(--mu)}
+canvas{height:280px;cursor:pointer}
+.log{height:280px}
+.row2{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--pn);border-top:1px solid var(--ln);padding-bottom:env(safe-area-inset-bottom,0px)}
+#scrub{height:14px;cursor:pointer;position:relative;touch-action:none;margin-top:-7px}
+#scrub::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--ln)}
+#fill{position:absolute;left:0;top:6px;height:2px;background:var(--g);width:0}
+#fill::after{content:"";position:absolute;right:-4px;top:-5px;width:8px;height:12px;background:var(--g)}
+.dk{display:flex;gap:14px;align-items:center;padding-top:10px;padding-bottom:10px}
+.np{flex:1;min-width:0;font:13px var(--mono)}
+#np{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#np em{font-style:normal;color:var(--g3);margin-right:8px}
+#pos{color:var(--mu);font-size:12px}
+.dk label{display:flex;gap:8px;align-items:center;font:12px var(--mono);color:var(--mu)}
+.dk output{min-width:3ch;color:var(--fg)}
+.dk #rs{width:44px;height:44px;padding:0;font-size:18px}
+@keyframes up{from{opacity:0;transform:translateY(8px)}}
+.ws .box,.head{animation:up .45s both}.ws .box:nth-of-type(2){animation-delay:.08s}
+@media(prefers-reduced-motion:reduce){.ws .box,.head{animation:none}}
+@media(max-width:820px){.map{grid-template-columns:1fr 1fr}.map div:nth-child(2){border-right:0}.map div:nth-child(-n+2){border-bottom:1px solid var(--ln)}.dk{flex-wrap:wrap;gap:10px}.np{order:5;flex-basis:100%}.dk label:last-child{display:none}.hint{display:none}body{padding-bottom:150px}}
+
+.hero2{padding:96px 20px 64px}.hero2 h1{font-weight:700;letter-spacing:-.045em}
+.rule{font:14px var(--mono);color:var(--mu);margin:44px 0 0;max-width:60ch}
+.stats b{color:var(--fg);font-weight:500}.head h2{font-weight:700;letter-spacing:-.03em;font-size:2rem}
+.grid i{animation:pop .5s both;animation-delay:calc(var(--w,0)*14ms)}
+@keyframes pop{from{opacity:0;transform:scale(.3)}}
+@media(prefers-reduced-motion:reduce){.grid i{animation:none}}
+</style>
+</head>
+<body>
+<nav><div class="w"><div class="logo"><i></i>commitbeats</div><div><a href="#how">How it works</a><a href="#song">Song</a></div></div></nav>
+<main>
+<section class="w hero2">
+<h1>Your code has a soundtrack.</h1>
+<p class="lead">Type a GitHub username. The 2 AM fixes, the Friday deploys and every “wip” turn into a song you could almost hum.</p>
+<div class="cmd"><span>github.com/</span><input id="u" placeholder="username" aria-label="GitHub username" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="gen">Generate my song</button></div>
+<p id="err" role="alert"></p>
+<div class="alt">Try <button class="ex">torvalds</button><button class="ex">gaearon</button> or <button id="demo">play the demo song</button></div>
+<p class="rule" id="how">Bigger commits sing higher. Long messages hold their note. Midnight commits go minor.</p>
+</section>
+<section class="ws" id="song"><div class="w">
+<div class="head"><div><div class="src" id="src"></div><h2 id="ttl">The demo song</h2></div><div class="stats" id="stats"></div></div>
+<div class="box"><h3><span>contributions</span><span id="hc"></span></h3>
+<div class="hm"><div class="hmi"><div class="mon" id="mon"></div><div class="grid" id="grid"></div>
+<div class="key">Less <i style="background:var(--pn);outline:1px solid var(--ln)"></i><i style="background:var(--g1)"></i><i style="background:var(--g2)"></i><i style="background:var(--g3)"></i><i style="background:var(--g)"></i> More</div></div></div></div>
+<div class="box"><div class="tabs"><button data-t="roll" aria-pressed="true">Piano roll</button><button data-t="log" aria-pressed="false">Commit log</button><span class="hint">hover a day to hear it · click to jump · ← → step</span></div>
+<div id="p-roll"><canvas id="cv" aria-label="Commit visualizer"></canvas></div><div id="p-log" style="display:none"><div class="log" id="log"></div></div></div>
+<div class="row2"><button id="midi">Download .mid</button><button id="share">Copy share link</button><span class="src" id="lnk"></span></div>
+<p class="fine">Pitch uses real lines added for the 30 most recent commits. Older commits use a SHA-based stand-in to stay inside GitHub’s 60 requests per hour limit. Live GitHub loading works when this page runs on your own host.</p>
+</div></section>
+</main>
+<div class="dock"><div id="scrub" role="slider" aria-label="Seek through commits" tabindex="0"><div id="fill"></div></div>
+<div class="w dk"><button class="play" id="pp" aria-label="Play">▶</button><button id="rs" aria-label="Restart">↺</button>
+<div class="np"><div id="np">Press play or click any day</div><span id="pos">0 / 0</span></div>
+<div class="seg" role="group" aria-label="Genre"><button data-g="lofi" aria-pressed="true">Lo-fi</button><button data-g="chip" aria-pressed="false">Chiptune</button><button data-g="cine" aria-pressed="false">Cinematic</button></div>
+<label>BPM <input type="range" id="tempo" min="50" max="180" value="90" aria-label="Tempo"><output id="bv">90</output></label>
+<label>VOL <input type="range" id="vol" min="-30" max="0" value="-10" aria-label="Volume"></label></div></div>
+<div id="tip"></div>
+<script>
+const $=s=>document.querySelector(s);
+const SC={maj:[0,2,4,7,9],min:[0,3,5,7,10]};
+const VOICE={Python:'sine',JavaScript:'triangle',TypeScript:'triangle',Java:'square',Kotlin:'square','C#':'square',C:'sawtooth','C++':'sawtooth',Rust:'sawtooth',Go:'sawtooth'};
+const TYPES=['sine','triangle','square','sawtooth','fatsine'];
+const GEN={lofi:{cut:1400,rev:3,wet:.4,mul:.85,tag:'Lullaby',env:{attack:.02,decay:.4,sustain:.2,release:1.2}},
+chip:{cut:9000,rev:.3,wet:.05,mul:1.3,tag:'Arcade Anthem',force:'square',env:{attack:.005,decay:.1,sustain:.4,release:.1}},
+cine:{cut:5000,rev:6,wet:.5,mul:1,tag:'Epic',env:{attack:.4,decay:.5,sustain:.7,release:2.5}}};
+let commits=[],notes=[],genre='lofi',user='',idx=-1,shown=-2,playing=false,total=0,syn={},nodes=[],cells={};
+const key=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const p2=n=>String(n).padStart(2,'0');
+
+async function gh(p){let r;try{r=await fetch('https://api.github.com'+p)}catch(e){throw new Error('NET')}
+ if(r.status===404)throw new Error('NF');if(r.status===403||r.status===429)throw new Error('RL');if(!r.ok)throw new Error('HTTP');return r.json()}
+async function load(u){
+ const repos=await gh(`/users/${u}/repos?sort=pushed&per_page=8`),out=[];
+ await Promise.all(repos.filter(r=>!r.fork).slice(0,5).map(async r=>{
+  const cs=await gh(`/repos/${u}/${r.name}/commits?author=${u}&per_page=60`).catch(e=>{if(e.message==='RL')throw e;return[]});
+  cs.forEach(c=>out.push({t:new Date(c.commit.author.date),m:c.commit.message.split('\n')[0],lang:r.language||'Other',sha:c.sha,repo:r.name}))}));
+ out.sort((a,b)=>a.t-b.t);if(!out.length)throw new Error('EMPTY');const last=out.slice(-200);
+ await Promise.all(last.slice(-30).map(c=>gh(`/repos/${u}/${c.repo}/commits/${c.sha}`).then(d=>{c.add=d.stats.additions;c.del=d.stats.deletions}).catch(()=>{})));
+ return last}
+function demoData(){
+ let s=Math.floor(Math.random()*1e6)+1;const r=()=>(s=s*16807%2147483647)/2147483647;
+ const L=['Python','JavaScript','Rust','Go','TypeScript','Java','C++'].sort(()=>Math.random()-.5).slice(0,3),H=Math.random()<.5?[0,1,2,2,3,23,22,1]:[9,10,10,11,14,15,16,17];
+ const M=['fix typo','add auth middleware','refactor data loader into smaller modules','wip','update readme with setup steps','finally fix the flaky test','init','bump deps'];
+ const end=new Date(),out=[];
+ for(let i=0;i<170;i++){const back=Math.floor(Math.pow(r(),1.6)*360);const d=new Date(end);d.setDate(d.getDate()-back);d.setHours(H[Math.floor(r()*H.length)],Math.floor(r()*60));
+  out.push({t:d,m:M[Math.floor(r()*M.length)]+(r()>.5?' with a bit more detail':''),lang:L[Math.floor(r()*L.length)],sha:Math.floor(r()*1e9).toString(16).padStart(8,'0')+'0000'})}
+ return out.sort((a,b)=>a.t-b.t)}
+
+function build(){
+ let t=0;
+ notes=commits.map(c=>{const h=c.t.getHours(),night=h<6||h>=20,sc=SC[night?'min':'maj'],size=c.add!=null?c.add:parseInt(c.sha.slice(0,4),16)%400;
+  const i=Math.min(14,Math.floor(Math.log2(1+size)*1.5)),L=c.m.length,dur=L<25?'8n':L<55?'4n':'2n',n={i,night,h,lang:c.lang,midi:12*(4+Math.floor(i/5))+sc[i%5],dur,tick:t,k:key(c.t)};
+  t+=Tone.Time(dur).toTicks();return n});
+ total=t}
+function pick(a,n){return a[n%a.length]}
+function titleFor(hl,lang,g,count,hr){const n=count+hr+lang.length;
+ return pick({lofi:[`The ${hl} ${lang} Lullaby`,`${lang} for the Sleepless`,`Soft Commits at ${hl}`,`${hl}, Slow Merge`],
+  chip:[`${lang} Quest, Level ${count}`,`Press Start at ${hl}`,`The ${hl} ${lang} Speedrun`],
+  cine:[`${lang}: The ${hl} Theme`,`Merge of the Titans`,`${count} Commits at the Edge of ${hl}`]}[g],n)}
+function vibe(){const n=commits.length,nt=notes.filter(x=>x.night).length/n,we=commits.filter(c=>[0,6].includes(c.t.getDay())).length/n,al=commits.reduce((a,c)=>a+c.m.length,0)/n;
+ return nt>.55?'Night owl':we>.35?'Weekend warrior':al>45?'Novelist':al<18?'Terse and proud':'Steady shipper'}
+function stats(reset){
+ const cnt=a=>a.reduce((m,k)=>(m[k]=(m[k]||0)+1,m),{}),top=o=>Object.keys(o).sort((a,b)=>o[b]-o[a])[0];
+ const lang=top(cnt(notes.map(n=>n.lang))),hr=+top(cnt(notes.map(n=>n.h))),hl=(hr%12||12)+(hr<12?' AM':' PM');
+ if(reset){const ns=notes.filter(n=>n.night).length/notes.length,b=Math.round((70+(1-ns)*40)*GEN[genre].mul);$('#tempo').value=b;Tone.Transport.bpm.value=b;$('#bv').textContent=b}
+ $('#ttl').textContent=titleFor(hl,lang,genre,notes.length,hr);
+ const s=Math.round(total/Tone.Transport.PPQ*60/$('#tempo').value);
+ $('#stats').innerHTML=[['Total commits',notes.length],['Top language',lang],['Most active hour',hl],['Song length',Math.floor(s/60)+':'+p2(s%60)],['Vibe',vibe()]].map(([k,v])=>`<div><b>${v}</b><span>${k}</span></div>`).join('')}
+
+function heat(){
+ const cnt={},first={};commits.forEach((c,i)=>{const k=key(c.t);cnt[k]=(cnt[k]||0)+1;if(first[k]==null)first[k]=i});
+ const end=new Date(commits[commits.length-1].t);end.setHours(0,0,0,0);
+ const st=new Date(end);st.setDate(st.getDate()-end.getDay()-52*7);
+ let g='',mo='',pm=-1,tot=0;cells={};
+ for(let w=0;w<53;w++){for(let d=0;d<7;d++){const dt=new Date(st);dt.setDate(st.getDate()+w*7+d);if(dt>end)continue;
+  const k=key(dt),n=cnt[k]||0,l=n?n<2?1:n<3?2:n<5?3:4:0;tot+=n;
+  g+=`<i class="l${l}" data-k="${k}" data-n="${n}" data-d="${dt.toDateString().slice(4)}" ${first[k]!=null?`data-f="${first[k]}"`:''} style="grid-column:${w+1};--w:${w}"></i>`;
+  if(d===0&&dt.getMonth()!==pm){pm=dt.getMonth();mo+=`<span style="grid-column:${w+1}">${dt.toLocaleString('en',{month:'short'})}</span>`}}}
+ $('#grid').innerHTML=g;$('#mon').innerHTML=mo;$('#hc').textContent=tot+' commits in the last year';
+ document.querySelectorAll('#grid i').forEach(e=>cells[e.dataset.k]=e)}
+function logs(){
+ $('#log').innerHTML=commits.map((c,i)=>`<div data-i="${i}"><em>${c.sha.slice(0,7)}</em>  ${p2(c.t.getHours())}:${p2(c.t.getMinutes())}  ${c.add!=null?`<em>+${c.add}/-${c.del}</em>  `:''}${c.m.replace(/</g,'&lt;')}</div>`).join('')}
+
+async function setup(){
+ nodes.forEach(n=>n.dispose());nodes=[];syn={};const g=GEN[genre];
+ const vol=new Tone.Volume(+$('#vol').value).toDestination(),rev=new Tone.Reverb({decay:g.rev,wet:g.wet}).connect(vol),f=new Tone.Filter(g.cut,'lowpass').connect(rev);
+ nodes.push(vol,rev,f);window._vol=vol;
+ TYPES.forEach(t=>{const s=new Tone.PolySynth(Tone.Synth,{oscillator:{type:g.force||t},envelope:g.env}).connect(f);s.volume.value=-8;syn[t]=s;nodes.push(s)});
+ await rev.ready}
+function schedule(){
+ Tone.Transport.cancel();
+ notes.forEach((n,k)=>Tone.Transport.schedule(time=>{syn[VOICE[n.lang]||'fatsine'].triggerAttackRelease(Tone.Frequency(n.midi,'midi').toFrequency(),n.dur,time);Tone.Draw.schedule(()=>{idx=k},time)},n.tick+'i'));
+ Tone.Transport.schedule(time=>Tone.Draw.schedule(halt,time),total+'i')}
+function halt(){Tone.Transport.stop();playing=false;idx=-1;setPlay()}
+function setPlay(){const b=$('#pp');b.textContent=playing?'❚❚':'▶';b.setAttribute('aria-label',playing?'Pause':'Play')}
+async function ready(reset){await setup();schedule();stats(reset)}
+async function show(data,name,label){
+ commits=data;user=name;build();halt();heat();logs();$('#src').textContent=label;shown=-2;await ready(true)}
+async function gen(name){
+ const e=$('#err'),b=$('#gen');e.textContent='';if(!name){e.textContent='Enter a GitHub username to start.';return}
+ b.disabled=true;b.textContent=['Tuning your commits…','Counting midnight fixes…','Warming up the synth…'][Math.random()*3|0];
+ try{const d=await load(name);location.hash=name;await show(d,name,'github.com/'+name);$('#song').scrollIntoView({behavior:'smooth'})}
+ catch(x){e.textContent={NF:`Nobody called “${name}” on GitHub. Typo?`,RL:'GitHub’s rate limit is used up (60 requests per hour without login). Try again later, or play the demo song.',NET:'This page can’t reach GitHub from here. Run it on your own host or localhost, or play the demo song.',EMPTY:`${name} hasn’t pushed a public commit yet. Silence isn’t a song.`}[x.message]||'Something went wrong while loading commits. Try again.'}
+ b.disabled=false;b.textContent='Generate my song'}
+async function toggle(){if(playing){Tone.Transport.pause();playing=false}else{await Tone.start();Tone.Transport.start();playing=true}setPlay()}
+async function seek(i){await Tone.start();Tone.Transport.ticks=notes[i].tick;idx=i;if(!playing){Tone.Transport.start();playing=true;setPlay()}}
+
+$('#gen').onclick=()=>gen($('#u').value.trim().replace(/^@/,''));
+$('#u').onkeydown=e=>{if(e.key==='Enter')$('#gen').click()};
+$('#demo').onclick=async()=>{$('#err').textContent='';await show(demoData(),'demo','demo data');await toggle();$('#song').scrollIntoView({behavior:'smooth'})};
+$('#pp').onclick=toggle;
+$('#rs').onclick=async()=>{await Tone.start();Tone.Transport.stop();idx=-1;Tone.Transport.start();playing=true;setPlay()};
+$('#tempo').oninput=e=>{Tone.Transport.bpm.value=+e.target.value;$('#bv').textContent=e.target.value;stats(false)};
+$('#vol').oninput=e=>{if(window._vol)window._vol.volume.value=+e.target.value};
+document.querySelectorAll('[data-g]').forEach(b=>b.onclick=async()=>{genre=b.dataset.g;document.querySelectorAll('[data-g]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ const was=playing;halt();await ready(true);if(was){Tone.Transport.start();playing=true;setPlay()}});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target.tagName!=='INPUT'&&e.target.tagName!=='BUTTON'){e.preventDefault();toggle()}});
+$('#grid').onclick=e=>{const f=e.target.dataset&&e.target.dataset.f;if(f!=null)seek(+f)};
+$('#log').onclick=e=>{const d=e.target.closest('[data-i]');if(d)seek(+d.dataset.i)};
+const tip=$('#tip');
+$('#grid').onmouseover=e=>{const t=e.target;if(!t.dataset||t.dataset.n==null)return;const r=t.getBoundingClientRect(),n=+t.dataset.n;
+ tip.textContent=`${n?n:'No'} commit${n===1?'':'s'} on ${t.dataset.d}`;tip.style.display='block';tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px';tip.style.top=(r.top-tip.offsetHeight-8)+'px'};
+$('#grid').onmouseleave=()=>tip.style.display='none';
+$('#midi').onclick=()=>{
+ const bpm=+$('#tempo').value,ev=[];notes.forEach(n=>{const d=Tone.Time(n.dur).toTicks();ev.push([n.tick,0x90,n.midi,90],[n.tick+d,0x80,n.midi,0])});
+ ev.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ const vlq=v=>{const b=[v&127];while(v>>=7)b.unshift((v&127)|128);return b},us=Math.round(6e7/bpm);let tr=[0,0xFF,0x51,3,us>>16&255,us>>8&255,us&255],last=0;
+ ev.forEach(([a,s,p,v])=>{tr.push(...vlq(a-last),s,p,v);last=a});tr.push(0,0xFF,0x2F,0);
+ const L=tr.length,bytes=new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,0,192,77,84,114,107,L>>24&255,L>>16&255,L>>8&255,L&255,...tr]);
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'audio/midi'}));a.download=`commitbeats-${user}.mid`;a.click()};
+$('#share').onclick=async()=>{const l=location.origin+location.pathname+'#'+user;try{await navigator.clipboard.writeText(l);$('#lnk').textContent='Copied '+l}catch(e){$('#lnk').textContent=l}};
+
+const cv=$('#cv');
+function draw(){
+ const x=cv.getContext('2d'),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ if(cv.width!==Math.round(W*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(H*dpr)}
+ x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+ const n=notes.length||1,w=W/n,rh=(H-22)/15;
+ x.fillStyle='#21262D';for(let r=0;r<=15;r+=5)x.fillRect(0,H-r*rh-1,W,1);
+ notes.forEach((o,k)=>{const on=k===idx;x.fillStyle=on?'#39D353':k<idx?'#26A641':'#30363D';x.fillRect(k*w+.5,H-(o.i+1)*rh,Math.max(1.5,w-1.5),(o.i+1)*rh)});
+ if(idx>=0){const px=idx*w+w/2,nm=Tone.Frequency(notes[idx].midi,'midi').toNote();x.fillStyle='#E6EDF3';x.fillRect(px,0,1,H);
+  x.font='12px JetBrains Mono,monospace';x.textAlign=px>W-40?'right':'left';x.fillText(nm,px+(px>W-40?-6:6),14)}
+ if(idx!==shown){
+  if(cells._c)cells._c.classList.remove('cur');
+  if(idx>=0){const c=cells[notes[idx].k];if(c){c.classList.add('cur');cells._c=c}
+   const L=$('#log'),o=L.querySelector('.on');if(o)o.classList.remove('on');const d=L.children[idx];if(d){d.classList.add('on');L.scrollTop=d.offsetTop-L.clientHeight/2}}
+  else{const o=$('#log .on');if(o)o.classList.remove('on')}
+  $('#pos').textContent=(idx+1)+' / '+notes.length;shown=idx}
+ requestAnimationFrame(draw)}
+draw();
+(async()=>{const pm=location.pathname.match(/\/u\/([^/]+)/),h=pm?decodeURIComponent(pm[1]):decodeURIComponent(location.hash.slice(1));
+ if(h&&!['song','how'].includes(h)){$('#u').value=h;gen(h)}else await show(demoData(),'demo','demo data · press play')})();
+</script>
+<script>
+let li=-2,pl=[];
+function dock(){
+ if(idx!==li){li=idx;const n=notes.length,c=commits[idx];
+  $('#np').innerHTML=c?`<em>${c.sha.slice(0,7)}</em>${c.m.replace(/</g,'&lt;')}`:'Press play or click any day';
+  $('#fill').style.width=(n>1&&idx>=0?idx/(n-1)*100:0)+'%';
+  pl.forEach(e=>e.classList.remove('pl'));pl=[];
+  for(let k=0;k<=idx;k++){const e=cells[notes[k].k];if(e&&!pl.includes(e)){e.classList.add('pl');pl.push(e)}}}
+ requestAnimationFrame(dock)}
+dock();
+const sc=$('#scrub');let drag=false;
+const at=e=>{const r=sc.getBoundingClientRect();return Math.min(notes.length-1,Math.max(0,Math.round((e.clientX-r.left)/r.width*(notes.length-1))))};
+sc.onpointerdown=e=>{drag=true;sc.setPointerCapture(e.pointerId);seek(at(e))};
+sc.onpointermove=e=>{if(drag)seek(at(e))};
+sc.onpointerup=()=>drag=false;
+$('#cv').onclick=e=>{const r=cv.getBoundingClientRect();seek(Math.min(notes.length-1,Math.floor((e.clientX-r.left)/r.width*notes.length)))};
+document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-t]').forEach(x=>x.setAttribute('aria-pressed',x===b));
+ $('#p-roll').style.display=b.dataset.t==='roll'?'block':'none';$('#p-log').style.display=b.dataset.t==='log'?'block':'none'});
+document.querySelectorAll('.ex').forEach(b=>b.onclick=()=>{$('#u').value=b.textContent;$('#gen').click()});
+document.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;
+ if(e.key==='ArrowRight')seek(Math.min(notes.length-1,idx+1));if(e.key==='ArrowLeft')seek(Math.max(0,idx-1))});
+$('#grid').addEventListener('mouseover',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f==null)return;
+ tip.textContent+=' · “'+commits[+f].m.slice(0,34)+'”';const r=e.target.getBoundingClientRect();
+ tip.style.left=Math.max(8,Math.min(innerWidth-tip.offsetWidth-8,r.left+r.width/2-tip.offsetWidth/2))+'px'});
+</script>
+<script>
+$('#grid').addEventListener('mouseover',e=>{const f=e.target.dataset&&e.target.dataset.f;
+ if(f==null||playing||Tone.context.state!=='running')return;
+ try{const n=notes[+f];syn[VOICE[n.lang]||'fatsine'].triggerAttackRelease(Tone.Frequency(n.midi,'midi').toFrequency(),'8n')}catch(x){}});
+</script>
+</body>
+</html>
